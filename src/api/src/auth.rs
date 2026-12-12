@@ -450,7 +450,7 @@ const REGISTER_WINDOW_SECS: i64 = 3600;
 pub fn check_register_limit(state: &Inner, ip: &str) -> Result<(), AppError> {
     let limits = state.settings().auth;
     let t = now();
-    let mut attempts = state.register_attempts.lock().unwrap();
+    let mut attempts = crate::util::lock(&state.register_attempts);
     attempts.retain(|(_, at)| t - at < REGISTER_WINDOW_SECS);
     let from_ip = attempts.iter().filter(|(a, _)| a == ip).count() as u32;
     if from_ip >= limits.register_per_ip_per_hour
@@ -498,7 +498,7 @@ pub async fn create_account(db: &SqlitePool, a: NewAccount<'_>) -> Result<i64, A
 pub fn check_rate_limit(state: &Inner, username: &str) -> Result<(), AppError> {
     let key = username.trim().to_lowercase();
     let t = now();
-    let mut map = state.login_failures.lock().unwrap();
+    let mut map = crate::util::lock(&state.login_failures);
     let entry = map.entry(key).or_default();
     entry.retain(|ts| t - ts < FAILURE_WINDOW_SECS);
     if entry.len() >= MAX_FAILURES {
@@ -510,21 +510,14 @@ pub fn check_rate_limit(state: &Inner, username: &str) -> Result<(), AppError> {
 }
 
 pub fn record_failure(state: &Inner, username: &str) {
-    state
-        .login_failures
-        .lock()
-        .unwrap()
+    crate::util::lock(&state.login_failures)
         .entry(username.trim().to_lowercase())
         .or_default()
         .push(now());
 }
 
 pub fn clear_failures(state: &Inner, username: &str) {
-    state
-        .login_failures
-        .lock()
-        .unwrap()
-        .remove(&username.trim().to_lowercase());
+    crate::util::lock(&state.login_failures).remove(&username.trim().to_lowercase());
 }
 
 #[cfg(test)]

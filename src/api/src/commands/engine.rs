@@ -72,7 +72,7 @@ fn cooldown_left(state: &AppState, cmd: &Command, who: &Requester) -> Option<i64
     if bypass {
         return None;
     }
-    let cooldowns = state.cooldowns.lock().unwrap();
+    let cooldowns = crate::util::lock(&state.cooldowns);
     let last = *cooldowns.get(&(cmd.id, who.key.clone()))?;
     let left = last + cmd.cooldown_secs - now();
     (left > 0).then_some(left)
@@ -80,7 +80,7 @@ fn cooldown_left(state: &AppState, cmd: &Command, who: &Requester) -> Option<i64
 
 fn start_cooldown(state: &AppState, cmd: &Command, who: &Requester) {
     if cmd.cooldown_secs > 0 {
-        let mut cooldowns = state.cooldowns.lock().unwrap();
+        let mut cooldowns = crate::util::lock(&state.cooldowns);
         let t = now();
         let longest = 24 * 3600;
         cooldowns.retain(|_, at| t - *at < longest);

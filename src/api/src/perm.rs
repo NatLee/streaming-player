@@ -4,117 +4,78 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, ToSchema,
-)]
-pub enum Perm {
-    /// Play, pause, skip, seek, volume; send player reports.
-    #[serde(rename = "player.control")]
-    PlayerControl,
-    /// See the queue, the player state and the live updates.
-    #[serde(rename = "queue.view")]
-    QueueView,
-    /// Request songs from the web page (queue rules apply).
-    #[serde(rename = "queue.request")]
-    QueueRequest,
-    /// Reorder, play next, interrupt, remove, clear; add songs without the limits.
-    #[serde(rename = "queue.manage")]
-    QueueManage,
-    /// The song library and the default playlist, import and export.
-    #[serde(rename = "library.manage")]
-    LibraryManage,
-    /// Block and unblock chatters and songs.
-    #[serde(rename = "blocklist.manage")]
-    BlocklistManage,
-    /// Request history, statistics and the activity log.
-    #[serde(rename = "history.view")]
-    HistoryView,
-    /// Chat commands and chat connections (Twitch, YouTube, bot key).
-    #[serde(rename = "commands.manage")]
-    CommandsManage,
-    /// Read the settings, OBS links and system information.
-    #[serde(rename = "settings.view")]
-    SettingsView,
-    /// Change queue rules, playback, viewer page, OBS key, yt-dlp.
-    #[serde(rename = "settings.manage")]
-    SettingsManage,
-    /// Users, roles, registration and the audit log.
-    #[serde(rename = "users.manage")]
-    UsersManage,
-}
-
 pub struct PermInfo {
     pub perm: Perm,
     pub id: &'static str,
     pub label: &'static str,
 }
 
-/// Every permission point with its id and the label the admin page shows.
-pub const ALL: &[PermInfo] = &[
-    PermInfo {
-        perm: Perm::PlayerControl,
-        id: "player.control",
-        label: "控制播放（播放、暫停、跳過、調整進度、音量）",
-    },
-    PermInfo {
-        perm: Perm::QueueView,
-        id: "queue.view",
-        label: "看佇列和播放狀態",
-    },
-    PermInfo {
-        perm: Perm::QueueRequest,
-        id: "queue.request",
-        label: "從網頁點歌",
-    },
-    PermInfo {
-        perm: Perm::QueueManage,
-        id: "queue.manage",
-        label: "管理佇列（排序、插播、刪除）",
-    },
-    PermInfo {
-        perm: Perm::LibraryManage,
-        id: "library.manage",
-        label: "管理歌曲庫和預設播放清單",
-    },
-    PermInfo {
-        perm: Perm::BlocklistManage,
-        id: "blocklist.manage",
-        label: "管理黑名單",
-    },
-    PermInfo {
-        perm: Perm::HistoryView,
-        id: "history.view",
-        label: "看點歌歷史和動態",
-    },
-    PermInfo {
-        perm: Perm::CommandsManage,
-        id: "commands.manage",
-        label: "管理聊天指令和聊天室連線",
-    },
-    PermInfo {
-        perm: Perm::SettingsView,
-        id: "settings.view",
-        label: "看設定",
-    },
-    PermInfo {
-        perm: Perm::SettingsManage,
-        id: "settings.manage",
-        label: "改設定",
-    },
-    PermInfo {
-        perm: Perm::UsersManage,
-        id: "users.manage",
-        label: "管理使用者、角色和註冊",
-    },
-];
+/// Types that name a permission, so a handler can ask for it in its signature:
+/// `Can<need::QueueManage>`.
+pub trait PermMarker {
+    const PERM: Perm;
+}
+
+// Define each permission once so its serialized id, metadata and handler marker stay in sync.
+macro_rules! permissions {
+    ($($(#[$doc:meta])* $name:ident, $id:literal, $label:literal;)*) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, ToSchema)]
+        pub enum Perm {
+            $(
+                $(#[$doc])*
+                #[serde(rename = $id)]
+                $name,
+            )*
+        }
+
+        impl Perm {
+            pub const fn info(self) -> &'static PermInfo {
+                match self {
+                    $(Self::$name => &PermInfo { perm: Self::$name, id: $id, label: $label },)*
+                }
+            }
+        }
+
+        pub const ALL: &[PermInfo] = &[$(PermInfo { perm: Perm::$name, id: $id, label: $label },)*];
+
+        pub mod need {
+            use super::{Perm, PermMarker};
+            $(
+                pub struct $name;
+                impl PermMarker for $name {
+                    const PERM: Perm = Perm::$name;
+                }
+            )*
+        }
+    };
+}
+
+permissions! {
+    /// Play, pause, skip, seek, volume; send player reports.
+    PlayerControl, "player.control", "控制播放（播放、暫停、跳過、調整進度、音量）";
+    /// See the queue, the player state and the live updates.
+    QueueView, "queue.view", "看佇列和播放狀態";
+    /// Request songs from the web page (queue rules apply).
+    QueueRequest, "queue.request", "從網頁點歌";
+    /// Reorder, play next, interrupt, remove, clear; add songs without the limits.
+    QueueManage, "queue.manage", "管理佇列（排序、插播、刪除）";
+    /// The song library and the default playlist, import and export.
+    LibraryManage, "library.manage", "管理歌曲庫和預設播放清單";
+    /// Block and unblock chatters and songs.
+    BlocklistManage, "blocklist.manage", "管理黑名單";
+    /// Request history, statistics and the activity log.
+    HistoryView, "history.view", "看點歌歷史和動態";
+    /// Chat commands and chat connections (Twitch, YouTube, bot key).
+    CommandsManage, "commands.manage", "管理聊天指令和聊天室連線";
+    /// Read the settings, OBS links and system information.
+    SettingsView, "settings.view", "看設定";
+    /// Change queue rules, playback, viewer page, OBS key, yt-dlp.
+    SettingsManage, "settings.manage", "改設定";
+    /// Users, roles, registration and the audit log.
+    UsersManage, "users.manage", "管理使用者、角色和註冊";
+}
 
 impl Perm {
-    pub fn info(self) -> &'static PermInfo {
-        ALL.iter()
-            .find(|i| i.perm == self)
-            .expect("every permission is listed in ALL")
-    }
-
     pub fn id(self) -> &'static str {
         self.info().id
     }
@@ -142,41 +103,6 @@ pub fn to_json(perms: &[Perm]) -> String {
         .unwrap_or_else(|_| "[]".into())
 }
 
-/// Types that name a permission, so a handler can ask for it in its signature:
-/// `Can<need::QueueManage>`.
-pub trait PermMarker {
-    const PERM: Perm;
-}
-
-pub mod need {
-    use super::{Perm, PermMarker};
-
-    macro_rules! markers {
-        ($($name:ident),* $(,)?) => {
-            $(
-                pub struct $name;
-                impl PermMarker for $name {
-                    const PERM: Perm = Perm::$name;
-                }
-            )*
-        };
-    }
-
-    markers!(
-        PlayerControl,
-        QueueView,
-        QueueRequest,
-        QueueManage,
-        LibraryManage,
-        BlocklistManage,
-        HistoryView,
-        CommandsManage,
-        SettingsView,
-        SettingsManage,
-        UsersManage,
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,6 +112,7 @@ mod tests {
         for info in ALL {
             assert_eq!(serde_json::to_value(info.perm).unwrap(), info.id);
             assert_eq!(Perm::parse(info.id), Some(info.perm));
+            assert_eq!(info.perm.id(), info.id);
         }
         assert_eq!(ALL.len(), Perm::all().len());
     }

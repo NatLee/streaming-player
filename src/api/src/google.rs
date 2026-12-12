@@ -69,7 +69,7 @@ pub async fn start(State(state): State<AppState>) -> Response {
     let verifier = BASE64URL_NOPAD.encode(random_hex(32).as_bytes());
     let challenge = BASE64URL_NOPAD.encode(&Sha256::digest(verifier.as_bytes()));
     {
-        let mut pending = state.oauth_pending.lock().unwrap();
+        let mut pending = crate::util::lock(&state.oauth_pending);
         let t = now();
         pending.retain(|_, p| t - p.created_at < STATE_TTL_SECS);
         pending.insert(
@@ -131,7 +131,7 @@ pub async fn callback(
     let pending = q
         .state
         .as_ref()
-        .and_then(|s| state.oauth_pending.lock().unwrap().remove(s));
+        .and_then(|s| crate::util::lock(&state.oauth_pending).remove(s));
     let Some(google) = state.config.google.clone() else {
         return fail("google_disabled", secure);
     };

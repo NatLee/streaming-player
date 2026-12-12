@@ -13,7 +13,7 @@ use crate::{
 
 pub async fn set_paused(state: &AppState, paused: bool, actor: &str) -> Result<()> {
     let snapshot = {
-        let mut p = state.player.lock().unwrap();
+        let mut p = crate::util::lock(&state.player);
         p.set_paused(paused, now_ms());
         p.clone()
     };
@@ -35,7 +35,7 @@ pub async fn set_paused(state: &AppState, paused: bool, actor: &str) -> Result<(
 
 pub async fn set_volume(state: &AppState, volume: Option<u8>, muted: Option<bool>) -> Result<()> {
     let snapshot = {
-        let mut p = state.player.lock().unwrap();
+        let mut p = crate::util::lock(&state.player);
         if let Some(v) = volume {
             p.volume = v.min(100);
         }
@@ -66,11 +66,7 @@ pub async fn seek(state: &AppState, to: Seek) -> Result<Seeked> {
         return Ok(Seeked::NothingOnAir);
     };
     let duration_ms = current.song.duration_secs.map(|s| s.saturating_mul(1000));
-    let moved = state
-        .player
-        .lock()
-        .unwrap()
-        .seek(current.id, to, duration_ms, now_ms());
+    let moved = crate::util::lock(&state.player).seek(current.id, to, duration_ms, now_ms());
     let Some(pos) = moved else {
         return Ok(Seeked::NotStarted);
     };

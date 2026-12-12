@@ -232,7 +232,7 @@ async fn handle_report(state: &AppState, text: &str, grants: &[Perm]) -> anyhow:
     }
     match r.kind.as_str() {
         "started" | "progress" => {
-            let synced = state.player.lock().unwrap().sync(
+            let synced = crate::util::lock(&state.player).sync(
                 r.request_id,
                 r.seek_seq,
                 r.position_ms,

@@ -67,12 +67,18 @@ impl Inner {
     }
 
     pub fn settings(&self) -> Settings {
-        self.settings.read().unwrap().clone()
+        self.settings
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     pub async fn save_settings(&self, settings: Settings) -> anyhow::Result<()> {
         crate::settings::save(&self.db, &settings).await?;
-        *self.settings.write().unwrap() = settings;
+        *self
+            .settings
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = settings;
         Ok(())
     }
 }
