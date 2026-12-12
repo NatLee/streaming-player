@@ -42,7 +42,7 @@ pub async fn info(
     _c: Can<need::SettingsView>,
 ) -> AppResult<Json<ChatInfo>> {
     let settings = state.settings();
-    let device = state.chat.device.lock().unwrap().clone();
+    let device = crate::util::lock(&state.chat.device).clone();
     let login = twitch::load_tokens(&state).await?.map(|t| t.login);
     let api_key_set = crate::settings::youtube_api_key(&state.db).await?.is_some();
     Ok(Json(ChatInfo {

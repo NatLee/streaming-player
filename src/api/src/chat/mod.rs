@@ -35,7 +35,7 @@ pub struct Manager {
 impl Manager {
     pub fn set(&self, platform: &'static str, state: &str, detail: impl Into<String>) {
         let detail = detail.into();
-        let mut status = self.status.lock().unwrap();
+        let mut status = crate::util::lock(&self.status);
         let unchanged = status
             .get(platform)
             .is_some_and(|s| s.state == state && s.detail == detail);
@@ -52,9 +52,7 @@ impl Manager {
     }
 
     pub fn get(&self, platform: &'static str) -> Status {
-        self.status
-            .lock()
-            .unwrap()
+        crate::util::lock(&self.status)
             .get(platform)
             .cloned()
             .unwrap_or(Status {
@@ -65,7 +63,7 @@ impl Manager {
     }
 
     fn stop_all(&self) {
-        for t in self.tasks.lock().unwrap().drain(..) {
+        for t in crate::util::lock(&self.tasks).drain(..) {
             t.cancel();
         }
     }
@@ -81,7 +79,7 @@ pub fn restart(state: &AppState) {
          run: fn(AppState, CancellationToken) -> tokio::task::JoinHandle<()>| {
             if enabled {
                 let token = CancellationToken::new();
-                state.chat.tasks.lock().unwrap().push(token.clone());
+                crate::util::lock(&state.chat.tasks).push(token.clone());
                 state.chat.set(platform, "connecting", "");
                 run(state.clone(), token);
             } else {

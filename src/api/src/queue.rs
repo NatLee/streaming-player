@@ -362,7 +362,7 @@ pub async fn enqueue(
     renumber(&mut tx).await?;
     tx.commit().await?;
     if started {
-        state.player.lock().unwrap().reset_for(Some(id));
+        crate::util::lock(&state.player).reset_for(Some(id));
     }
     drop(guard);
 
@@ -426,7 +426,7 @@ async fn finish_locked(state: &Inner, current: &Entry, reason: EndReason) -> Res
     )
     .await?;
     tx.commit().await?;
-    state.player.lock().unwrap().reset_for(next);
+    crate::util::lock(&state.player).reset_for(next);
     Ok(next)
 }
 
@@ -508,7 +508,7 @@ pub async fn ensure_playing(state: &AppState) -> Result<()> {
     tx.commit().await?;
     drop(guard);
     if next.is_some() {
-        state.player.lock().unwrap().reset_for(next);
+        crate::util::lock(&state.player).reset_for(next);
         live::publish(state).await;
     }
     Ok(())
@@ -627,7 +627,7 @@ pub async fn play_now(state: &AppState, request_id: i64) -> Result<bool> {
     put_on_air(&mut tx, request_id, cur.map(|c| c.id)).await?;
     renumber(&mut tx).await?;
     tx.commit().await?;
-    state.player.lock().unwrap().reset_for(Some(request_id));
+    crate::util::lock(&state.player).reset_for(Some(request_id));
     drop(guard);
     live::publish(state).await;
     Ok(true)

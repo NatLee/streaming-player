@@ -3,6 +3,14 @@ use data_encoding::HEXLOWER;
 use rand::{rngs::OsRng, RngCore};
 use sha2::{Digest, Sha256};
 
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| {
+        tracing::warn!("Recovering shared state after a thread panicked while holding its lock");
+        mutex.clear_poison();
+        poisoned.into_inner()
+    })
+}
+
 /// Unix seconds (UTC).
 pub fn now() -> i64 {
     Utc::now().timestamp()

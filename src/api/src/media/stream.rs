@@ -64,7 +64,7 @@ impl Default for StreamCache {
 
 impl StreamCache {
     fn get(&self, song_id: i64) -> Option<Playable> {
-        let links = self.links.lock().unwrap();
+        let links = crate::util::lock(&self.links);
         links
             .get(&song_id)
             .filter(|(_, expires)| *expires > now())
@@ -72,14 +72,14 @@ impl StreamCache {
     }
 
     fn put(&self, song_id: i64, p: Playable) {
-        let mut links = self.links.lock().unwrap();
+        let mut links = crate::util::lock(&self.links);
         let t = now();
         links.retain(|_, (_, expires)| *expires > t);
         links.insert(song_id, (p, t + LINK_TTL_SECS));
     }
 
     pub fn forget(&self, song_id: i64) {
-        self.links.lock().unwrap().remove(&song_id);
+        crate::util::lock(&self.links).remove(&song_id);
     }
 }
 

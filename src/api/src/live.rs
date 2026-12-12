@@ -73,7 +73,7 @@ impl Hub {
     /// Register a player page; returns the current leader.
     pub fn join_player(&self, id: u64) -> Option<u64> {
         let leader = {
-            let mut players = self.players.lock().unwrap();
+            let mut players = crate::util::lock(&self.players);
             players.push(id);
             players.first().copied()
         };
@@ -83,7 +83,7 @@ impl Hub {
 
     pub fn leave_player(&self, id: u64) {
         let (changed, leader) = {
-            let mut players = self.players.lock().unwrap();
+            let mut players = crate::util::lock(&self.players);
             let was_leader = players.first() == Some(&id);
             players.retain(|p| *p != id);
             (was_leader, players.first().copied())
@@ -94,11 +94,11 @@ impl Hub {
     }
 
     pub fn leader(&self) -> Option<u64> {
-        self.players.lock().unwrap().first().copied()
+        crate::util::lock(&self.players).first().copied()
     }
 
     pub fn player_count(&self) -> usize {
-        self.players.lock().unwrap().len()
+        crate::util::lock(&self.players).len()
     }
 }
 
@@ -141,7 +141,7 @@ pub async fn snapshot(state: &Inner) -> Result<LiveState> {
     let waiting = queue::queued(&state.db).await?;
     let t = now_ms();
     let (player, elapsed, started, seek_seq) = {
-        let p = state.player.lock().unwrap();
+        let p = crate::util::lock(&state.player);
         let matches = current.as_ref().map(|c| c.id) == p.clock.request_id;
         (
             p.view(),

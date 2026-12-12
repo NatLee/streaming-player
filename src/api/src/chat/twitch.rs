@@ -96,7 +96,7 @@ pub async fn start_device(state: &AppState) -> Result<DeviceLogin> {
         expires_at: now() + body["expires_in"].as_i64().unwrap_or(1800),
     };
     let interval = body["interval"].as_u64().unwrap_or(5).max(1);
-    *state.chat.device.lock().unwrap() = Some(login.clone());
+    *crate::util::lock(&state.chat.device) = Some(login.clone());
     tokio::spawn(poll_device(
         state.clone(),
         client,
@@ -118,11 +118,7 @@ async fn poll_device(
     while now() < expires_at {
         tokio::time::sleep(Duration::from_secs(interval)).await;
         // A newer sign-in replaced this one.
-        if state
-            .chat
-            .device
-            .lock()
-            .unwrap()
+        if crate::util::lock(&state.chat.device)
             .as_ref()
             .map(|d| d.expires_at)
             != Some(expires_at)
@@ -156,7 +152,7 @@ async fn poll_device(
                 anyhow::Ok(tokens)
             }
             .await;
-            *state.chat.device.lock().unwrap() = None;
+            *crate::util::lock(&state.chat.device) = None;
             match result {
                 Ok(t) => {
                     crate::events::record(
@@ -176,7 +172,7 @@ async fn poll_device(
             "authorization_pending" => {}
             "slow_down" => interval += 5,
             other => {
-                *state.chat.device.lock().unwrap() = None;
+                *crate::util::lock(&state.chat.device) = None;
                 report(
                     &state,
                     TWITCH,
@@ -188,7 +184,7 @@ async fn poll_device(
             }
         }
     }
-    *state.chat.device.lock().unwrap() = None;
+    *crate::util::lock(&state.chat.device) = None;
 }
 
 /// Fill in login and user id from `/oauth2/validate`.
