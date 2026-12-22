@@ -9,7 +9,7 @@ const USAGE: &str = "Usage:
   streaming-player update-ytdlp                     update yt-dlp to the latest stable release
   streaming-player openapi                          print the OpenAPI document
 
-Settings come from SP_* environment variables, see README.";
+Settings come from SP_* environment variables, see docs/setup.md.";
 
 #[tokio::main]
 async fn main() -> Result<()> {

@@ -78,6 +78,9 @@ For something that should keep working, like a Stream Deck button or a Streamer.
 
 ```bash
 curl -s -X POST -H "Authorization: Bearer spat_…" http://localhost:7878/api/player/skip
+# Jump 5 s ahead (or {"position_ms": 90000} to go to 1:30)
+curl -s -X POST -H "Authorization: Bearer spat_…" -H 'content-type: application/json' \
+  -d '{"offset_ms": 5000}' http://localhost:7878/api/player/seek
 ```
 
 ## Under the hood

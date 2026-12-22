@@ -114,3 +114,63 @@ Player → server (leader only): `started`, `progress` (`position_ms`), `ended`,
 - Web users: argon2 password hashes, HttpOnly SameSite=Lax session cookies (only their hash is stored), 5 failed sign-ins lock a name for 15 minutes.
 - OBS pages and chat bots use random keys in the URL, because OBS browser sources and bots can't send cookies. Both can be regenerated.
 - `Referrer-Policy: strict-origin-when-cross-origin`: the YouTube player refuses to run without a Referer (error 153).
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph chat [Chat]
+    TW["Twitch chat<br/>EventSub + Helix"]
+    YT["YouTube live chat<br/>Live Chat API"]
+    BOT["Chat bots<br/>Nightbot · StreamElements<br/>Fossabot · Streamer.bot"]
+  end
+  subgraph server [streaming-player]
+    CMD["Command engine<br/>words · levels · cooldowns · replies"]
+    Q["Queue<br/>rules · votes · default playlist"]
+    MEDIA["Media<br/>YouTube oEmbed / Data API<br/>yt-dlp + streaming proxy"]
+    WS(("WebSocket"))
+    DB[("SQLite")]
+  end
+  subgraph pages [Pages]
+    P["OBS player<br/>/obs/player"]
+    O["Overlay<br/>/obs/overlay"]
+    A["Admin<br/>/admin"]
+    VW["Viewers<br/>/queue"]
+  end
+  TW --> CMD
+  YT --> CMD
+  BOT -->|"/api/bot/{command}"| CMD
+  CMD --> Q
+  Q <--> MEDIA
+  Q --- DB
+  Q --> WS
+  WS --> P & O & A & VW
+  P -->|"started / ended"| WS
+  A -->|"skip, pause, reorder…"| Q
+```
+
+What happens when someone types `!sr`:
+
+```mermaid
+sequenceDiagram
+  actor Viewer
+  participant Chat as Twitch / YouTube / chat bot
+  participant S as streaming-player
+  participant Site as YouTube oEmbed / yt-dlp
+  participant OBS as OBS player page (leader)
+  participant Ov as Overlay
+  Viewer->>Chat: !sr https://youtu.be/…
+  Chat->>S: command "sr", args, who, level
+  S->>S: permission and cooldown
+  S->>Site: title and length (skipped if the song is known)
+  S->>S: queue rules: open, blocked, too long, duplicate, limits
+  S-->>Chat: 「播放順位是#35;3，還要再等4分30秒」
+  S-->>OBS: state (queue changed)
+  S-->>Ov: notice「Viewer 點了『…』」
+  Note over OBS: when the song before it ends
+  OBS->>S: ended {request_id}
+  S-->>OBS: state: the request is on air
+  OBS->>S: started {request_id, position}
+```
+
+The playback sync, the media paths and the WebSocket messages have their own sections on this page.
